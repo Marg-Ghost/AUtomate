@@ -18,7 +18,7 @@ void StateManager::build_tree(const fs::path& path) {
             children_[current_.string()].push_back(e);
             
             if (e.isDir) {
-                build_tree(e.path());
+                build_tree(e.path);
             }
         }
     } catch (...) {}
@@ -47,13 +47,6 @@ void StateManager::enter(std::size_t index) {
 void StateManager::back() {
     if (isRoot()) return;
     
-    // Logic to find parent. Since we only have children_, we need to find 
-    // which folder in the tree contains the current_ path.
-    // For simplicity in this refactor, we'll assume a path-based approach.
-    // But the requirement says "Pfeil links goes back".
-    // A better way would be to store a parent pointer in Entry or a stack of paths.
-    
-    // Re-implementing as a simple path traversal for now.
     fs::path parent = current_.parent_path();
     while (parent != root_ && !fs::exists(parent)) {
         parent = parent.parent_path();
@@ -65,18 +58,10 @@ void StateManager::toggle(std::size_t index) {
     const auto& items = visible();
     if (index >= items.size()) return;
     
-    Entry& e = items[index];
+    Entry e = items[index];
     if (e.isDir) {
-        // Toggle all files in this directory recursively
-        // This is complex to do perfectly in one pass. 
-        // Strategy: Toggle a flag or use a "recursive exclusion" logic.
-        // Doc says: "x auf einem Ordner schließt alle Dateien darin und in allen Unterordnern aus."
-        // "Ist schon alles ausgeschlossen, wird alles wieder eingeschlossen."
-        
-        // We'll use a recursive helper to check if everything is already excluded.
         if (is_recursive_excluded(e.path)) {
-            // Re-include everything (clear exclusion flags for all files in subtree)
-            // This requires a way to clear all entries in excludedFiles_ that are under this path.
+            // Re-include everything in subtree
             for (auto it = excludedFiles_.begin(); it != excludedFiles_.end(); ) {
                 if (fs::path(*it).string().find(e.path.string()) == 0) {
                     it = excludedFiles_.erase(it);
@@ -85,13 +70,25 @@ void StateManager::toggle(std::size_t index) {
                 }
             }
         } else {
-            // Exclude everything in this directory
-            // We'll need a recursive function to add all files to excludedFiles_
-            std::vector<fs::path> to_exclude;
-            // Implementation of recursive collection...
+            // Exclude everything in subtree
+            std::vector<fs::path> stack = {e.path};
+            while (!stack.empty()) {
+                fs::path p = stack.back();
+                stack.pop_back();
+                
+                try {
+                    for (const auto& entry : fs::recursive_directory_iterator(p)) {
+                        if (fs::is_symlink(entry.path())) continue;
+                        if (fs::is_directory(entry.path())) {
+                            stack.push_back(entry.path());
+                        } else {
+                            excludedFiles_.insert(entry.path().string());
+                        }
+                    }
+                } catch (...) {}
+            }
         }
     } else {
-        // Toggle single file
         if (excludedFiles_.count(e.path.string())) {
             excludedFiles_.erase(e.path.string());
         } else {
@@ -104,7 +101,6 @@ bool StateManager::isExcluded(const Entry& e) const {
     if (!e.isDir) {
         return excludedFiles_.count(e.path.string()) > 0;
     }
-    // Folders are excluded if EVERY file inside is excluded
     return is_recursive_excluded(e.path);
 }
 
@@ -127,4 +123,19 @@ bool StateManager::is_recursive_excluded(const fs::path& path) const {
         }
     } catch (...) {}
     return all_excluded;
+}
+
+void StateManager::populate_master_queue() {
+    master_queue.clear();
+    try {
+        for (const auto& entry : fs::recursive_directory_iterator(root_)) {
+            if (fs::is_symlink(entry.path())) continue;
+            
+            if (fs::is_regular_file(entry.path())) {
+                if (excludedFiles_.find(entry.path().string()) == excludedFiles_.end()) {
+                    master_queue.enqueue(entry.path().string());
+                }
+            }
+        }
+    } catch (...) {}
 }

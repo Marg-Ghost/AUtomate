@@ -10,18 +10,30 @@
 namespace fs = std::filesystem;
 
 int main() {
-    StateManager state;
+    StateManager StateM = StateManager(fs::current_path().string());
     UI ui;
 
-    // 1. Initialize State
-    state.set_root(fs::current_path().string());
-    state.add_exclusion(".git");
-    state.add_exclusion(".vscode");
 
-    // 2. Populate Master Queue (Initial State)
-    state.populate_master_queue(".", "initial");
+    // 2. Populate Master Queue (Initial StateM)
+    StateM.populate_master_queue();
 
-    // 3. UI Interaction
+    // 3. Mode Selection
+    char mode[32];
+    while (true) {
+        printf("||Modes: 'Sec' | 'Automate' | 'Full' | 'quit'\n");
+        if (scanf("%s", mode) != 1) break;
+        std::string m(mode);
+        if (m == "Sec" || m == "Automate" || m == "Full") {
+            break;
+        } else if (m == "quit") {
+            return 0;
+        } else {
+            printf("||Invalid Input!\n");
+        }
+    }
+    printf("||Selected Mode: %s\n", mode);
+
+    // 4. UI Interaction
     char action_out = 0;
     char editor_out[16] = "nano";
     char newname[100] = "";
@@ -30,7 +42,7 @@ int main() {
     ui.deactivate();
 
     // Start the UI loop using StateManager
-    ui.init_desktop(state, &action_out, editor_out, newname);
+    ui.init_desktop(StateM, &action_out, editor_out, newname);
 
     if (action_out == 'O') {
         // Handle 'Open' logic
@@ -43,6 +55,17 @@ int main() {
         std::cout << "Deleting selected item..." << std::endl;
     }
 
-    ui.deactivate(); // Ensure terminal is restored (though deactivate is called again for cleanup)
+    // Finalize execution based on selected mode
+    std::string selected_mode(mode);
+    if (selected_mode == "Sec" || selected_mode == "Full") {
+        std::cout << "Running Security Scan..." << std::endl;
+        // TODO: Trigger security scan modules here
+    }
+    if (selected_mode == "Automate" || selected_mode == "Full") {
+        std::cout << "Running Automation..." << std::endl;
+        // TODO: Trigger automation modules here
+    }
+
+    ui.deactivate();
     return 0;
 }

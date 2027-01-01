@@ -62,7 +62,7 @@ int UI::init_desktop(StateManager& state,
                       char* editor_out, 
                       char* newname_out) {
     int selected_index = 0;
-    auto items = state.get_master_queue().get_all_items();
+    std::vector<Entry> items = state.visible();
     int total_count = items.size();
     
     if (total_count == 0) return -1;
@@ -77,15 +77,22 @@ int UI::init_desktop(StateManager& state,
         fprintf(stderr, "------------------------------------\n");
 
         for (int i = 0; i < total_count; ++i) {
+            const auto& item = items[i];
+            std::string status = "";
+            if (item.isDir && state.isExcluded(item)) {
+                status = " [ausgeschlossen]";
+            }
+
             if (i == selected_index) {
-                fprintf(stderr, " > \033[7m %s \033[0m\n", items[i].c_str());
+                fprintf(stderr, " > \033[7m %s%s \033[0m\n", item.path.c_str(), status.c_str());
             } else {
-                fprintf(stderr, "   %s\n", items[i].c_str());
+                fprintf(stderr, "   %s%s\n", item.path.c_str(), status.c_str());
             }
         }
         
         fprintf(stderr, "------------------------------------\n");
         fprintf(stderr, "Editor : \033[7m %s \033[0m\n", editorlist[current_editor].c_str());
+        fprintf(stderr, "Controls: Arrows=Nav, Enter=Enter, Left=Back, x=Toggle, q=Quit\n");
 
         char c;
         if (read(STDIN_FILENO, &c, 1) <= 0) break;
@@ -100,8 +107,11 @@ int UI::init_desktop(StateManager& state,
             break;
         }
         if (c == 'x' || c == 'X') {
-            *action_out = 'D';
-            break;
+            state.toggle(selected_index);
+            // Refresh items after toggle
+            items = state.visible();
+            total_count = items.size();
+            continue;
         }
         if (c == 'a' || c == 'A') {
             *action_out = 'A';
@@ -110,7 +120,7 @@ int UI::init_desktop(StateManager& state,
             newname_out[strcspn(newname_out, "\n")] = '\0';
             break;
         }
-
+    
         if (c == '\033') {
             char key_queue[3];
             if (read(STDIN_FILENO, &key_queue[0], 1) > 0 && read(STDIN_FILENO, &key_queue[1], 1) > 0) {
@@ -119,6 +129,11 @@ int UI::init_desktop(StateManager& state,
                         selected_index = (selected_index - 1 + total_count) % total_count;
                     } else if (key_queue[1] == 'B') {
                         selected_index = (selected_index + 1) % total_count;
+                    } else if (key_queue[1] == 'D') {
+                        state.back();
+                        items = state.visible();
+                        total_count = items.size();
+                        selected_index = 0;
                     }
                 }
             }

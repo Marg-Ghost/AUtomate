@@ -5,7 +5,7 @@
 #include <set>
 #include <unordered_map>
 #include <unordered_set>
-#include "Queue.h"
+#include "../global_def/Queue.h"
 
 namespace fs = std::filesystem;
 
@@ -26,6 +26,7 @@ public:
     bool isExcluded(const Entry& e) const;
 
     Queue& get_master_queue() { return master_queue; }
+    void populate_master_queue();
     const std::set<fs::path>& get_exclusions() const { return exclusions; }
 
 private:
