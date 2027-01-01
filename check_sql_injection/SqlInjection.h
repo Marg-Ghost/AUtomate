@@ -1,12 +1,9 @@
-//
-// Created by Admin on 31.12.2026.
-//
-
 #ifndef SYNTAXHACKS_SQLINJECTION_H
 #define SYNTAXHACKS_SQLINJECTION_H
 
 #include <unordered_map>
 #include <vector>
+#include <string>
 #include "../global_def/Queue.h"
 
 class SqlInjection {
@@ -25,13 +22,14 @@ private:
     bool isBuilt(const std::string& line) const;
     bool hasUserInput(const std::string& line) const;
     bool hasPlaceholder(const std::string& line) const;
-    int riskScore(const std::string& line) const;
 
 public:
+    int riskScore(const std::string& line) const;
     SqlInjection();
     void check_sql_injection();
     ~SqlInjection();
     std::vector<Finding> getFindings() const { return findings; }
+    std::unordered_map<std::string, std::string> getHits() const { return hits; }
 };
 
 #endif //SYNTAXHACKS_SQLINJECTION_H

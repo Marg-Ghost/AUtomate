@@ -13,6 +13,7 @@ public:
     void remove_at(size_t index);
     bool isEmpty() const;
     std::vector<std::string> get_all_items() const;
+    int get_item_count();
 
 private:
     std::list<std::string> items;

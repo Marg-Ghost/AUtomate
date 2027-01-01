@@ -7,6 +7,7 @@
 #include <regex>
 #include <iostream>
 #include <filesystem>
+#include <fstream>
 namespace fs = std::filesystem;
 
 SqlInjection::SqlInjection() {}

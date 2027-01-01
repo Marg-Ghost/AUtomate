@@ -1,114 +1,82 @@
-//
-// Created by Admin on 31.12.2026.
-//
-
-#include <algorithm>
-#include <filesystem>
+#include "UI.h"
 #include <iostream>
 #include <string>
-#include <termios.h>
-#include <unistd.h>
-#include <vector>
+#include <cstddef>
 
-#include "UI.h"
-
-namespace fs = std::filesystem;
-struct termios orig_termios;
-
-UI::UI(Queue directory&) {
-    this->directory = directory;
-}
-
-int UI::load_env() {
-    if (tcgetattr(STDIN_FILENO, &orig_termios) == -1) {
-        return 1;
-    }
-    //make orig == raw durch assosiation
-    struct termios raw_termios = orig_termios;
-    cfmakeraw(&raw_termios);
-
-    return tcsetattr(STDIN_FILENO, TCSAFLUSH, &raw_termios) != -1 ? 0 : 1;
-}
-void UI::disable_raw_mode() {
-    tcsetattr(STDIN_FILENO, TCSAFLUSH, &orig_termios);
-}
-
-void UI::load_files() {
-
-}
-
-struct UiEntry {
-    fs::path path;
-    bool is_dir;
-};
-
-int UI::handle_reqeusts() {
-    this->load_env();
-
-    const fs::path current_dir = fs::weakly_canonical(fs::current_path());
-    const std::vector<std::string> raw_items = this->directory.get_all_items();
-
-    //
-    std::vector<UiEntry> entries;
-    for (const auto& raw : raw_items) {
-        fs::path p(raw);
-        std::error_code ec;
-        const fs::path norm = fs::weakly_canonical(p, ec);
-        const fs::path& target = ec ? p : norm;
-        //checks for only current dir
-        if (target.parent_path() != current_dir) {
-            continue;
-        }
-        //caragorizes in entries dir und file
-        if (fs::is_directory(target, ec)) {
-            entries.push_back({target, true});
-        } else if (fs::is_regular_file(target, ec)) {
-            entries.push_back({target, false});
-        }
-    }
-
-    std::sort(entries.begin(), entries.end(), [](const UiEntry& a, const UiEntry& b) {
-        if (a.is_dir != b.is_dir) return a.is_dir > b.is_dir;
-        return a.path.filename() < b.path.filename();
-    });
-
-    int selected = 0;
-    char c = '\0';
-
-    while (true) {
-        std::cout << "\x1b[2J\x1b[H" << "Dir: " << current_dir.string() << "\r\n\r\n";
-
-        if (entries.empty()) {
-            std::cout << "(empty)\r\n";
-        } else {
-            for (int i = 0; i < static_cast<int>(entries.size()); ++i) {
-                const auto& item = entries[i];
-                const std::string marker = (i == selected) ? "> " : "  ";
-                const std::string prefix = item.is_dir ? "/dir " : "     ";
-                std::cout << marker << prefix << item.path.filename().string() << "\r\n";
-            }
-        }
-
-        std::cout << "\r\n[j/k] bewegen  [q] beenden  [Taste: " << c << "]\r\n";
-        std::cout.flush();
-
-        if (read(STDIN_FILENO, &c, 1) <= 0) {
-            continue;
-        }
-        if (c == 'q') {
-            break;
-        }
-        if (!entries.empty()) {
-            if (c == 'j') {
-                selected = (selected + 1) % static_cast<int>(entries.size());
-            } else if (c == 'k') {
-                selected = (selected - 1 + static_cast<int>(entries.size())) %
-                           static_cast<int>(entries.size());
-            }
-        }
-    }
-
-    this->disable_raw_mode();
-    return 0;
-}
+UI::UI() {}
 UI::~UI() {}
+
+void UI::init() {
+    std::cout << "UI initialized" << std::endl;
+}
+
+void UI::deactivate() {
+    std::cout << "UI deactivated" << std::endl;
+}
+
+int UI::readKey() {
+    return -1;
+}
+
+void UI::clearScreen() {
+    std::cout << "\033[2J\033[H" << std::endl;
+}
+
+void UI::printMessage(const std::string& msg) {
+    std::cout << msg << std::endl;
+}
+
+void UI::printFile(const std::string& filepath) {
+    std::cout << filepath << std::endl;
+}
+
+void UI::renderBrowser(const BrowserState& state) {
+    clearScreen();
+    std::cout << "PipeGuard  /work/SyntaxHacks" << std::endl;
+    std::cout << "------------------------------------" << std::endl;
+ 
+    // Folders
+    for (size_t i = 0; i < state.folders.size(); ++i) {
+        const auto& path = state.folders[i];
+        bool is_excluded = state.excluded_paths.count(path);
+        std::string path_str = path.string();
+        bool is_red = (state.hits.count(path_str) && state.hits.at(path_str) == "rot");
+        
+        if (i == state.selected_index) {
+            std::cout << " > \033[7m" << (is_red ? "\033[31m" + path_str + "\033[0m" : path_str) << " \033[0m" 
+                  << (is_excluded ? " [ausgeschlossen]" : "") << std::endl;
+        } else {
+            std::cout << "   " << path_str 
+                  << (is_excluded ? " [ausgeschlossen]" : "") << std::endl;
+        }
+    }
+ 
+    std::cout << "------------------------------------" << std::endl;
+ 
+    // Files
+    for (size_t i = 0; i < state.files.size(); ++i) {
+        const auto& path = state.files[i];
+        bool is_excluded = state.excluded_paths.count(path);
+        std::string path_str = path.string();
+        bool is_red = (state.hits.count(path_str) && state.hits.at(path_str) == "rot");
+ 
+        if (i == state.selected_index) {
+            std::cout << " > \033[7m" << (is_red ? "\033[31m" + path_str + "\033[0m" : path_str) << " \033[0m" 
+                  << (is_excluded ? " [ausgeschlossen]" : "") << std::endl;
+        } else {
+            std::cout << "   " << path_str 
+                  << (is_excluded ? " [ausgeschlossen]" : "") << std::endl;
+        }
+    }
+ 
+    std::cout << "------------------------------------" << std::endl;
+    std::cout << "Findings:" << std::endl;
+    for (auto const& [file, status] : state.hits) {
+        if (status == "rot") {
+            std::cout << "\033[31m[CRITICAL]\033[0m " << file << " -> " << status << std::endl;
+        } else if (status == "gelb") {
+            std::cout << "\033[33m[WARNING]\033[0m " << file << " -> " << status << std::endl;
+        }
+    }
+    std::cout << "------------------------------------" << std::endl;
+}

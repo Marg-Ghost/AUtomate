@@ -34,6 +34,10 @@ bool Queue::isEmpty() const {
     return items.empty();
 }
 
+int Queue::get_item_count() {
+    return items.size();
+}
+
 std::vector<std::string> Queue::get_all_items() const {
     return std::vector<std::string>(items.begin(), items.end());
 }
