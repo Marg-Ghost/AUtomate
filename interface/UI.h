@@ -1,12 +1,14 @@
 #pragma once
-
 #include <vector>
 #include <string>
 #include <filesystem>
-#include <set>
-#include <termios.h>
 #include <iostream>
-#include <unordered_map>
+#include <termios.h>
+#include <unistd.h>
+#include <string.h>
+#include <limits.h>
+#include <libgen.h>
+#include "StateManager.h"
 
 namespace fs = std::filesystem;
 
@@ -17,21 +19,15 @@ public:
 
     void init();
     void deactivate();
-    
-    int readKey(); // Returns key code, -1 for timeout/error
     void clearScreen();
-    void printMessage(const std::string& msg);
     void printFile(const std::string& filepath);
-    
-    struct BrowserState {
-        std::vector<fs::path> folders;
-        std::vector<fs::path> files;
-        std::vector<fs::path> hidden_folders;
-        std::set<fs::path> excluded_paths;
-        int selected_index = 0;
-        std::unordered_map<std::string, std::string> hits;
-    };
 
-    void renderBrowser(const BrowserState& state);
+    int init_desktop(StateManager& state, 
+                      char* action_out, 
+                      char* editor_out, 
+                      char* newname_out);
+
+private:
+    char resource_root[PATH_MAX];
+    void init_resource_root();
 };
-

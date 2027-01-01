@@ -14,6 +14,7 @@ public:
     bool isEmpty() const;
     std::vector<std::string> get_all_items() const;
     int get_item_count();
+    void clear();
 
 private:
     std::list<std::string> items;

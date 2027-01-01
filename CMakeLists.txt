@@ -18,4 +18,6 @@ add_executable(SyntaxHacks interface/main.cpp
         check_sql_injection/SqlInjection.h
         interface/UI.cpp
         interface/UI.h
+        interface/StateManager.cpp
+        interface/StateManager.h
 )

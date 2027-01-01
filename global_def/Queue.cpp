@@ -41,3 +41,7 @@ int Queue::get_item_count() {
 std::vector<std::string> Queue::get_all_items() const {
     return std::vector<std::string>(items.begin(), items.end());
 }
+
+void Queue::clear() {
+    items.clear();
+}
